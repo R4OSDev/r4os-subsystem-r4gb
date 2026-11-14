@@ -6,7 +6,7 @@ GUI module `R4GB.R4X`. Game Boy hardware emulation remains entirely inside
 this repository; the R4OS kernel only provides normal program, window, file,
 clock, input, and audio contracts.
 
-R4GB 0.10.28 uses SDK 0.64.210 and the generation2 App/Start/Query contracts.
+R4GB 0.10.30 uses SDK 0.64.218 and the generation2 App/Start/Query contracts.
 Native ROM loading uses complete Metadata2 identities and a finite document
 read that must reach EOF with the exact allocated size. Native diagnostic
 switches are parsed separately from the opaque `R4SUBSYS1` record.
@@ -49,6 +49,14 @@ Cartridge and reset replacements borrow it and reuse the validated header
 and digest. Reset allocates fresh mutable RAM without another ROM copy or
 ROM hash; preparation failure leaves the previous guest usable. Maximum live
 ROM storage is therefore 8 MB both during play and reset, formerly 16/24 MB.
+
+Since 0.10.30 each cartridge computes its immutable ROM-bank mask once from
+the validated header, including borrowed reset replacements. ROM reads mask
+the selected bank and retain the existing count and byte-range checks.
+Unconnected banks in 72/80/96-bank images remain unmapped; they are never
+aliased with a modulo operation. The existing owner, maturity, and complete
+pinned reference tests qualify this change without altering their oracles.
+Workspace qualification and limits: Docs/Subsystems/GameBoy.txt, 0.91.6.
 
 DIV/TIMA falling edges, delayed reload writes, IF/IE dispatch retargeting,
 HALT/STOP wake behavior, the two-M-cycle DMA start delay, all 160 DMA bytes,

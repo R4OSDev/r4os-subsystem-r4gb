@@ -493,6 +493,7 @@ pub const Cartridge = struct {
     allocator: std.mem.Allocator,
     header: Header,
     rom: []const u8,
+    rom_bank_mask: usize,
     owns_rom: bool = true,
     rom_digest: [rom_digest_bytes]u8,
     external_ram: []u8,
@@ -542,6 +543,7 @@ pub const Cartridge = struct {
             .allocator = allocator,
             .header = header,
             .rom = image,
+            .rom_bank_mask = romBankMask(header.rom_banks),
             .owns_rom = owns_rom,
             .rom_digest = digest,
             .external_ram = external_ram,
@@ -761,7 +763,8 @@ pub const Cartridge = struct {
     }
 
     fn romIndex(self: *const Cartridge, requested_bank: usize, in_bank: usize) ?usize {
-        const bank = mirrorBank(requested_bank, self.header.rom_banks) orelse return null;
+        const bank = requested_bank & self.rom_bank_mask;
+        if (bank >= self.header.rom_banks) return null;
         const index = bank * rom_bank_bytes + in_bank;
         return if (index < self.rom.len) index else null;
     }
@@ -822,12 +825,12 @@ fn mbc1UpperBank(raw_low: u16, raw_high: u8, multicart: bool) usize {
     return (@as(usize, raw_high & 0x03) << high_shift) | (translated & low_mask);
 }
 
-fn mirrorBank(requested: usize, count: usize) ?usize {
-    if (count == 0) return null;
+// The validated bank count is immutable for this Cartridge, including reset.
+// Preserve disconnected banks of 72/80/96-bank images instead of modulo aliasing.
+fn romBankMask(count: usize) usize {
     var wired_count: usize = 1;
     while (wired_count < count) wired_count <<= 1;
-    const bank = requested & (wired_count - 1);
-    return if (bank < count) bank else null;
+    return wired_count - 1;
 }
 
 test "known cartridge table distinguishes mapper and accessory gaps" {
